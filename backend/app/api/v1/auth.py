@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.repositories.user_repository import UserRepository
-from app.schemas.auth import TokenResponse, UserLoginRequest, UserRegisterRequest
+from app.schemas.auth import TokenResponse, UserLoginRequest, UserRegisterRequest, BiometricVerifyRequest
 from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -13,11 +13,16 @@ def register(payload: UserRegisterRequest, db: Session = Depends(get_db)):
     auth_service = AuthService(UserRepository(db))
 
     try:
-        user = auth_service.register_user(payload.email, payload.password)
+        user = auth_service.register_user(
+            email=payload.email, 
+            password=payload.password,
+            mfa_method=payload.mfa_method,
+            )
         return {
             "id": user.id,
             "email": user.email,
             "role": user.role,
+            "mfa_method": user.mfa_method,
             "is_active": user.is_active,
         }
     except ValueError as exc:
@@ -29,7 +34,25 @@ def login(payload: UserLoginRequest, db: Session = Depends(get_db)):
     auth_service = AuthService(UserRepository(db))
 
     try:
-        access_token = auth_service.login_user(payload.email, payload.password)
-        return TokenResponse(access_token=access_token)
+        login_result = auth_service.login_user(payload.email, payload.password)
+        return TokenResponse(**login_result)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))    
+    
+@router.post("/biometric/verify", response_model=TokenResponse)
+def verify_biometric(
+    payload: BiometricVerifyRequest,
+    db: Session = Depends(get_db),
+):
+    auth_service = AuthService(UserRepository(db))
+
+    try:
+        verification_result = auth_service.verify_biometric_challenge(
+            challenge_token=payload.challenge_token,
+            camera_verified=payload.camera_verified,
+            voice_verified=payload.voice_verifiied,
+        )
+
+        return TokenResponse(**verification_result)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))

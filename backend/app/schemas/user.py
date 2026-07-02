@@ -5,6 +5,7 @@ class UserResponse(BaseModel):
     id: int
     email: EmailStr
     role: str
+    mfa_method: str
     is_active: bool
     created_at: datetime
 
