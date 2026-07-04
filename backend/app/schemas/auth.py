@@ -16,7 +16,7 @@ class UserLoginRequest(BaseModel):
 class BiometricVerifyRequest(BaseModel):
     challenge_token: str
     camera_verified: bool = False
-    voice_verifiied: bool = False    
+    voice_verified: bool = False    
 
 class TokenResponse(BaseModel):
     access_token: str | None = None

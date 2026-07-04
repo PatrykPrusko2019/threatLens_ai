@@ -50,7 +50,7 @@ def verify_biometric(
         verification_result = auth_service.verify_biometric_challenge(
             challenge_token=payload.challenge_token,
             camera_verified=payload.camera_verified,
-            voice_verified=payload.voice_verifiied,
+            voice_verified=payload.voice_verified,
         )
 
         return TokenResponse(**verification_result)

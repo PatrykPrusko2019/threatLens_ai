@@ -2,6 +2,7 @@ import axios from "axios";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import type { MfaMethod } from "../api/authApi";
 
 import { register } from "../api/authApi";
 
@@ -37,6 +38,7 @@ export function RegisterPage() {
     const [confirmPassword, setConfirmPassword] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [mfaMethod, setMfaMethod] = useState<MfaMethod>("password");
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -67,7 +69,7 @@ export function RegisterPage() {
         setIsLoading(true);
 
         try {
-            await register({ email: normalizedEmail, password });
+            await register({ email: normalizedEmail, password, mfa_method: mfaMethod });
             navigate("/login", {
                 state: {
                     message: "Account created successfully. You can now sign in.",
@@ -130,6 +132,26 @@ export function RegisterPage() {
                             autoComplete="new-password"
                             placeholder="Repeat password"
                         />
+                    </div>
+
+                    <div>
+                        <label className="text-sm text-slate-300">Login security</label>
+
+                        <select
+                            className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-950 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-500"
+                            value={mfaMethod}
+                            onChange={(event) =>
+                                setMfaMethod(event.target.value as MfaMethod)
+                            }
+                        >
+                            <option value="password">Password only</option>
+                            <option value="camera">Password + camera</option>
+                            <option value="camera_voice">Password + camera + voice</option>
+                        </select>
+
+                        <p className="mt-2 text-xs text-slate-500">
+                            Biometric verification is an MVP flow prepared for future face and voice models.
+                        </p>
                     </div>
 
                     {error && (
