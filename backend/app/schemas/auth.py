@@ -16,11 +16,18 @@ class UserLoginRequest(BaseModel):
 class BiometricVerifyRequest(BaseModel):
     challenge_token: str
     camera_verified: bool = False
-    voice_verified: bool = False    
+    voice_verified: bool = False
+
+class BiometricEnrollRequest(BaseModel):
+    enrollment_token: str
+    face_sample: str | None = None
+    voice_sample: str | None = None        
 
 class TokenResponse(BaseModel):
     access_token: str | None = None
     token_type: str = "bearer"
     requires_biometric_verification: bool = False
+    requires_biometric_enrollment: bool = False
     mfa_method: MfaMethod = "password"
     biometric_challenge_token: str | None = None
+    biometric_enrollment_token: str | None = None
