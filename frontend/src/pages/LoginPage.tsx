@@ -58,6 +58,18 @@ export function LoginPage() {
         try {
             const response = await login({ email: email.trim(), password });
             
+            if (response.requires_biometric_enrollment) {
+                sessionStorage.setItem(
+                    "biometric_enrollment_token",
+                    response.biometric_enrollment_token ?? "",
+                );
+
+                sessionStorage.setItem("biometric_mfa_method", response.mfa_method);
+
+                navigate("/biometric-enroll");
+                return;
+            }
+
             if (response.requires_biometric_verification) {
                 sessionStorage.setItem(
                     "biometric_challenge_token",

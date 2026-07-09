@@ -9,6 +9,7 @@ import { ProtectedRoute } from "./ProtectedRoute";
 import { AiDetectionPage } from "../pages/AiDetectionPage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { BiometricLoginPage } from "../pages/BiometricLoginPage";
+import { BiometricEnrollPage } from "../pages/BiometricEnrollPage";
 
 export function App() {
     return (
@@ -16,6 +17,7 @@ export function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/biometric-login" element={<BiometricLoginPage />} />
+            <Route path="/biometric-enroll" element={<BiometricEnrollPage />} />
 
             <Route 
                 element={

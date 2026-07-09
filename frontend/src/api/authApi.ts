@@ -11,9 +11,12 @@ export type LoginResponse = {
     access_token: string | null;
     token_type: string;
     requires_biometric_verification: boolean;
+    requires_biometric_enrollment: boolean;
     mfa_method: MfaMethod;
     biometric_challenge_token: string | null;
+    biometric_enrollment_token: string | null;
 };
+
 
 export type RegisterPayload = {
     email: string;
@@ -25,13 +28,22 @@ export type RegisterResponse = {
     id: number;
     email: string;
     role: string;
+    mfa_method: MfaMethod;
     is_active: boolean;
+    requires_biometric_enrollment: boolean;
+    biometric_enrollment_token: string | null;
 };
 
 export type BiometricVerifyPayload = {
     challenge_token: string;
-    camera_verified: boolean;
-    voice_verified: boolean;
+    face_sample?: string | null;
+    voice_sample?: string | null;
+};
+
+export type BiometricEnrollPayload = {
+    enrollment_token: string;
+    face_sample?: string | null;
+    voice_sample?: string | null;
 };
 
 export async function login(payload: LoginPayload): Promise<LoginResponse> {
@@ -47,4 +59,9 @@ export async function register(payload: RegisterPayload): Promise<RegisterRespon
 export async function verifyBiometric(payload: BiometricVerifyPayload): Promise<LoginResponse> {
     const response = await apiClient.post<LoginResponse>("/auth/biometric/verify", payload);
     return response.data; 
+}
+
+export async function enrollBiometric(payload: BiometricEnrollPayload): Promise<LoginResponse> {
+    const response = await apiClient.post<LoginResponse>("/auth/biometric/enroll", payload);
+    return response.data;
 }
