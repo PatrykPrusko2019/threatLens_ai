@@ -1,3 +1,5 @@
+import base64
+import binascii
 import hashlib
 from datetime import datetime, timedelta, timezone
 
@@ -10,6 +12,18 @@ from app.repositories.biometric_credential_repository import (
     BiometricCredentialRepository,
 )
 from app.repositories.user_repository import UserRepository
+
+
+FACE_MIN_BYTES = 2_000
+VOICE_MIN_BYTES = 1_000
+FACE_MIME_PREFIXES = ("data:image/jpeg", "data:image/png", "data:image/webp")
+VOICE_MIME_PREFIXES = (
+    "data:audio/webm",
+    "data:audio/wav",
+    "data:audio/mpeg",
+    "data:audio/mp4",
+    "data:audio/ogg",
+)
 
 
 class AuthService:
@@ -96,8 +110,8 @@ class AuthService:
     def verify_biometric_challenge(
         self,
         challenge_token: str,
-        camera_verified: bool,
-        voice_verified: bool,
+        face_sample: str | None,
+        voice_sample: str | None,
     ) -> dict:
         try:
             payload = jwt.decode(
@@ -117,13 +131,35 @@ class AuthService:
         if not user_id:
             raise ValueError("Invalid biometric challenge token")
 
-        if mfa_method == "camera" and not camera_verified:
-            raise ValueError("Camera verification is required")
+        if mfa_method not in {"camera", "camera_voice"}:
+            raise ValueError("Invalid biometric MFA method")
 
-        if mfa_method == "camera_voice" and (
-            not camera_verified or not voice_verified
+        if (
+            self.biometric_repository
+            and not self.biometric_repository.has_required_credentials(
+                int(user_id),
+                mfa_method,
+            )
         ):
-            raise ValueError("Camera and voice verification are required")
+            raise ValueError("Biometric credentials are not enrolled")
+
+        # MVP verification: the backend requires real captured samples instead of
+        # trusting frontend booleans. Later this is where face/voice embeddings
+        # and similarity scoring should be plugged in.
+        self.validate_data_url_sample(
+            sample=face_sample,
+            allowed_mime_prefixes=FACE_MIME_PREFIXES,
+            min_bytes=FACE_MIN_BYTES,
+            label="Face sample",
+        )
+
+        if mfa_method == "camera_voice":
+            self.validate_data_url_sample(
+                sample=voice_sample,
+                allowed_mime_prefixes=VOICE_MIME_PREFIXES,
+                min_bytes=VOICE_MIN_BYTES,
+                label="Voice sample",
+            )
 
         return {
             "access_token": create_access_token(subject=user_id),
@@ -164,25 +200,32 @@ class AuthService:
         if mfa_method not in {"camera", "camera_voice"}:
             raise ValueError("Invalid biometric enrollment method")
 
-        if mfa_method in {"camera", "camera_voice"} and not face_sample:
-            raise ValueError("Face sample is required")
+        face_bytes = self.validate_data_url_sample(
+            sample=face_sample,
+            allowed_mime_prefixes=FACE_MIME_PREFIXES,
+            min_bytes=FACE_MIN_BYTES,
+            label="Face sample",
+        )
 
-        if mfa_method == "camera_voice" and not voice_sample:
-            raise ValueError("Voice sample is required")
+        self.biometric_repository.create(
+            user_id=int(user_id),
+            credential_type="face",
+            sample_hash=self.hash_sample_bytes(face_bytes),
+            sample_preview=face_sample[:500] if face_sample else None,
+        )
 
-        if face_sample:
-            self.biometric_repository.create(
-                user_id=int(user_id),
-                credential_type="face",
-                sample_hash=self.hash_sample(face_sample),
-                sample_preview=face_sample[:500],
+        if mfa_method == "camera_voice":
+            voice_bytes = self.validate_data_url_sample(
+                sample=voice_sample,
+                allowed_mime_prefixes=VOICE_MIME_PREFIXES,
+                min_bytes=VOICE_MIN_BYTES,
+                label="Voice sample",
             )
 
-        if voice_sample:
             self.biometric_repository.create(
                 user_id=int(user_id),
                 credential_type="voice",
-                sample_hash=self.hash_sample(voice_sample),
+                sample_hash=self.hash_sample_bytes(voice_bytes),
                 sample_preview=None,
             )
 
@@ -236,5 +279,39 @@ class AuthService:
         )
 
     @staticmethod
-    def hash_sample(sample: str) -> str:
-        return hashlib.sha256(sample.encode("utf-8")).hexdigest()
+    def validate_data_url_sample(
+        sample: str | None,
+        allowed_mime_prefixes: tuple[str, ...],
+        min_bytes: int,
+        label: str,
+    ) -> bytes:
+        if not sample or not sample.strip():
+            raise ValueError(f"{label} is required")
+
+        cleaned_sample = sample.strip()
+
+        if "," not in cleaned_sample:
+            raise ValueError(f"{label} must be a base64 data URL")
+
+        header, encoded_payload = cleaned_sample.split(",", 1)
+        header = header.lower()
+
+        if not header.startswith("data:") or ";base64" not in header:
+            raise ValueError(f"{label} must be a base64 data URL")
+
+        if not any(header.startswith(prefix) for prefix in allowed_mime_prefixes):
+            raise ValueError(f"{label} has unsupported media type")
+
+        try:
+            decoded = base64.b64decode(encoded_payload, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise ValueError(f"{label} is not valid base64 data") from exc
+
+        if len(decoded) < min_bytes:
+            raise ValueError(f"{label} is too small or empty")
+
+        return decoded
+
+    @staticmethod
+    def hash_sample_bytes(sample_bytes: bytes) -> str:
+        return hashlib.sha256(sample_bytes).hexdigest()

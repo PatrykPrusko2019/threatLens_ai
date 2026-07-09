@@ -69,7 +69,24 @@ export function RegisterPage() {
         setIsLoading(true);
 
         try {
-            await register({ email: normalizedEmail, password, mfa_method: mfaMethod });
+            const response = await register({
+                email: normalizedEmail,
+                password,
+                mfa_method: mfaMethod,
+            });
+
+            if (response.requires_biometric_enrollment) {
+                sessionStorage.setItem(
+                    "biometric_enrollment_token",
+                    response.biometric_enrollment_token ?? "",
+                );
+
+                sessionStorage.setItem("biometric_mfa_method", response.mfa_method);
+
+                navigate("/biometric-enroll");
+                return;
+            }
+
             navigate("/login", {
                 state: {
                     message: "Account created successfully. You can now sign in.",
