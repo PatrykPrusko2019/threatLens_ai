@@ -1,321 +1,282 @@
 # API Examples
 
-This document presents example API requests and responses for the main ThreatLens AI endpoints.
+This document presents the main ThreatLens AI API areas and example flows.
 
-The screenshots below demonstrate:
+The API is available through FastAPI Swagger UI:
 
-- Intrusion detection
-- Deep learning anomaly detection
-- Hybrid AI + rule-based detection
-- Security event and alert generation
-- Alert management
+```text
+http://localhost:8000/docs
+```
 
 ---
 
-# Intrusion Detection
+## Authentication and biometric MFA
 
-## Endpoint
+Main endpoints:
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/auth/register` | Register user and select MFA method |
+| `POST` | `/auth/login` | Password login and MFA decision |
+| `POST` | `/auth/biometric/enroll` | Submit face/voice samples for enrollment |
+| `POST` | `/auth/biometric/verify` | Submit fresh face/voice samples for login verification |
+
+Swagger view:
+
+![Swagger Auth Biometric Endpoints](images/swagger-auth-biometric-endpoints.png)
+
+### Registration request
+
+```json
+{
+  "email": "demo-camera@test.com",
+  "password": "password123",
+  "mfa_method": "camera"
+}
+```
+
+Supported MFA methods:
+
+```text
+password
+camera
+camera_voice
+```
+
+### Login response requiring biometric verification
+
+```json
+{
+  "access_token": null,
+  "token_type": "bearer",
+  "requires_biometric_verification": true,
+  "requires_biometric_enrollment": false,
+  "mfa_method": "camera_voice",
+  "biometric_challenge_token": "...",
+  "biometric_enrollment_token": null
+}
+```
+
+### Biometric enrollment request
+
+```json
+{
+  "enrollment_token": "...",
+  "face_sample": "data:image/jpeg;base64,...",
+  "voice_sample": "data:audio/webm;base64,..."
+}
+```
+
+### Biometric verification request
+
+```json
+{
+  "challenge_token": "...",
+  "face_sample": "data:image/jpeg;base64,...",
+  "voice_sample": "data:audio/webm;base64,..."
+}
+```
+
+Current biometric note:
+
+> The current API validates real camera/audio sample presence and format, then stores hashed MVP credentials. Production-grade face/speaker matching is planned as future work.
+
+---
+
+## Fraud detection
+
+Endpoint:
+
+```http
+POST /fraud/check
+```
+
+Frontend result:
+
+![Fraud Detection](images/ai-detection-fraud-detected.png)
+
+Example response:
+
+```json
+{
+  "fraud": true,
+  "score": -0.08004569508843717
+}
+```
+
+---
+
+## Intrusion detection
+
+Endpoint:
 
 ```http
 POST /intrusion/check
 ```
 
-## Description
+Frontend result:
 
-The intrusion detection endpoint analyzes network traffic using:
+![Intrusion Detection](images/ai-detection-intrusion-detected.png)
 
-- Feature engineering
-- RandomForest machine learning model
-- Rule-based cybersecurity detection
-
-The system returns:
-
-- Intrusion status
-- Attack probability
-- Detection source
-- Detection reason
-- Generated security event and alert IDs
-
----
-
-# Example 1 — Normal Network Traffic
-
-## Example Request
-
-```json
-{
-  "source_ip": "185.220.101.1",
-  "destination_ip": "10.0.0.5",
-  "protocol": "TCP",
-  "duration": 1,
-  "bytes_sent": 60000,
-  "bytes_received": 10,
-  "packets_sent": 1200,
-  "packets_received": 1
-}
-```
-
-## Example Response
-
-```json
-{
-  "intrusion": false,
-  "attack_probability": 0.18059092520791975,
-  "detection_source": null,
-  "detection_reason": null,
-  "event_id": null,
-  "alert_id": null
-}
-```
-
-## Swagger Screenshot
-
-![Intrusion Normal](images/swagger_intrusion_normal.PNG)
-
----
-
-# Example 2 — Intrusion Detected
-
-## Example Request
-
-```json
-{
-  "source_ip": "185.220.101.1",
-  "destination_ip": "10.0.0.5",
-  "protocol": "TCP",
-  "duration": 1,
-  "bytes_sent": 6000000,
-  "bytes_received": 10,
-  "packets_sent": 120000,
-  "packets_received": 1
-}
-```
-
-## Example Response
+Example response:
 
 ```json
 {
   "intrusion": true,
-  "attack_probability": 0.20987748793453492,
+  "attack_probability": 0.17821889845283295,
   "detection_source": "rule_engine",
   "detection_reason": "Possible packet flood attack",
-  "event_id": 12,
-  "alert_id": 8
+  "event_id": 7,
+  "alert_id": 7
 }
 ```
 
-## Swagger Screenshot
+The endpoint combines:
 
-![Intrusion Attack](images/swagger_intrusion_attack.PNG)
+- feature engineering
+- RandomForest model output
+- rule-based cybersecurity detection
+- automatic security event creation
+- automatic alert creation
 
 ---
 
-# Autoencoder Anomaly Detection
+## Autoencoder anomaly detection
 
-## Endpoint
+Endpoint:
 
 ```http
 POST /autoencoder/check
 ```
 
-## Description
+Frontend result:
 
-The Autoencoder endpoint performs deep learning-based anomaly detection for network traffic.
+![Autoencoder Critical Anomaly](images/ai-detection-autoencoder-anomaly-critical.png)
 
-It uses:
-
-- Feature engineering
-- Autoencoder reconstruction error
-- Threshold-based anomaly classification
-- Normalized anomaly scoring
-- Raw anomaly score for ML/debugging
-- Severity mapping
-- Risk score generation
-- Automatic `SecurityEvent` creation
-- Automatic `Alert` generation
-
-This endpoint is designed to support future dashboard views, LLM-based alert explanations, and AI security assistant workflows.
-
----
-
-## Example Request — Anomalous Traffic
-
-```json
-{
-  "source_ip": "185.220.101.1",
-  "destination_ip": "10.0.0.5",
-  "protocol": "TCP",
-  "duration": 1,
-  "bytes_sent": 60000,
-  "bytes_received": 10,
-  "packets_sent": 1200,
-  "packets_received": 1
-}
-```
-
-## Example Response — Anomaly Detected
+Example response:
 
 ```json
 {
   "anomaly": true,
-  "anomaly_score": 23.59,
-  "raw_anomaly_score": 9.58,
-  "reconstruction_error": 0.131,
-  "threshold": 0.013,
-  "severity": "medium",
-  "risk_score": 23,
-  "event_id": 15,
-  "alert_id": 11
+  "anomaly_score": 100,
+  "raw_anomaly_score": 24661.478604613327,
+  "reconstruction_error": 337.98382654478337,
+  "threshold": 0.013704929536607673,
+  "severity": "critical",
+  "risk_score": 100,
+  "event_id": 10,
+  "alert_id": 10
 }
 ```
 
-## Response Fields
+The endpoint provides:
 
-| Field | Description |
-|---|---|
-| `anomaly` | Indicates whether the Autoencoder detected anomalous behavior |
-| `anomaly_score` | Normalized anomaly score designed for API/UI usage |
-| `raw_anomaly_score` | Raw technical score used for ML debugging and analysis |
-| `reconstruction_error` | Difference between original and reconstructed network features |
-| `threshold` | Decision threshold used to classify anomaly |
-| `severity` | Mapped severity level based on anomaly score |
-| `risk_score` | Numeric risk score used by alerting system |
-| `event_id` | ID of generated SecurityEvent |
-| `alert_id` | ID of generated Alert |
-
-## Swagger Screenshot
-
-![Autoencoder Alert Response](images/swagger_autoencoder_alert_response.PNG)
+- anomaly decision
+- anomaly score
+- raw anomaly score
+- reconstruction error
+- threshold
+- severity
+- risk score
+- generated event ID
+- generated alert ID
 
 ---
 
-## Additional Autoencoder Examples
+## Security events
 
-### Normal Traffic
-
-This example shows network traffic that was classified as normal by the Autoencoder.
-
-![Autoencoder Normal](images/swagger_autoencoder_normal.PNG)
-
----
-
-### Anomalous Traffic
-
-This example shows anomalous network traffic detected by the Autoencoder.
-
-![Autoencoder Attack](images/swagger_autoencoder_attack.PNG)
-
----
-
-# Alerts Endpoint
-
-## Endpoint
+Endpoint:
 
 ```http
-GET /alerts
+GET /events/
 ```
 
-## Description
+Frontend view:
 
-The alerts endpoint returns generated security alerts created by:
+![Security Events](images/security-events.png)
 
-- Intrusion detection
-- Rule-based detection
-- AI anomaly detection
-- Autoencoder anomaly detection
+The security events view supports filtering by:
 
-Each alert contains:
-
-- Severity level
-- Risk score
-- Alert status
-- Event association
-- Detection details
+- event type
+- severity
+- source IP
+- limit
 
 ---
 
-# Example Response
+## Alerts and explanations
 
-```json
-[
-  {
-    "id": 8,
-    "event_id": 12,
-    "title": "Network intrusion detected",
-    "severity": "critical",
-    "status": "open",
-    "risk_score": 95
-  }
-]
-```
-
-## Swagger Screenshot
-
-![Alerts](images/swagger_alerts.PNG)
-
----
-
-# Alert Explanation Endpoint
-
-## Endpoint
+Endpoints:
 
 ```http
+GET /alerts/
+PATCH /alerts/{alert_id}
 POST /alerts/{alert_id}/explain
 ```
 
-## Description
+Frontend view:
 
-The alert explanation endpoint generates a structured explanation for a selected security alert.
+![Alerts Explanation](images/alerts-explanation.png)
 
-The current implementation uses a deterministic rule-based explanation service. This makes the feature fast, testable, and independent from external LLM providers.
+The explanation response supports SOC-style analysis:
 
-In future versions, this module can be extended with OpenAI, Ollama, Groq, or another LLM provider through a provider-based architecture.
-
----
-
-## Example Response
-
-```json
-{
-  "alert_id": 1,
-  "title": "Anomaly detected: failed_transaction",
-  "severity": "high",
-  "risk_score": 90,
-  "status": "open",
-  "summary": "Alert 'Anomaly detected: failed_transaction' was generated with severity 'high' and risk score 90.",
-  "severity_explanation": "High severity indicates suspicious activity with significant risk. The event should be reviewed as soon as possible and correlated with related logs.",
-  "possible_causes": [
-    "Suspicious transaction behavior.",
-    "Transaction pattern differs from expected legitimate activity.",
-    "Potential financial fraud or abnormal user behavior."
-  ],
-  "recommended_actions": [
-    "Review the related security event details.",
-    "Check correlated alerts and recent activity from the same source.",
-    "Verify whether similar events occurred in a short time window.",
-    "Investigate the source IP and destination system immediately.",
-    "Review firewall, application, and authentication logs.",
-    "Consider temporarily blocking or isolating suspicious traffic."
-  ],
-  "source": "rule_based"
-}
-```
-
-## Swagger Screenshot
-
-![Rule-Based Alert Explanation](images/swagger_alert_explanation_rule_based.png)
+- summary
+- severity explanation
+- possible causes
+- recommended actions
 
 ---
 
-# Summary
+## Backend logs
 
-ThreatLens AI currently provides:
+Example Docker logs showing biometric enrollment, verification and authenticated dashboard requests:
 
-- Machine learning intrusion detection
-- Deep learning anomaly detection
-- Hybrid AI + rule-based cybersecurity analysis
-- Security event management
-- Alert generation and tracking
-- JWT authentication and RBAC authorization
+![Backend Biometric Flow Logs](images/backend-biometric-flow-logs.png)
 
-The system is designed to evolve into a production-ready AI-powered cybersecurity platform.
+---
+
+## Additional API screenshots
+
+The following screenshots document additional API and frontend states that are useful during portfolio review and technical discussion.
+
+### Alerts API
+
+![Swagger Alerts API](images/swagger_alerts.png)
+
+Swagger view of alert-related API endpoints used by the SOC/SIEM alert workflow.
+
+### Rule-based alert explanation
+
+![Swagger Alert Explanation Rule Based](images/swagger_alert_explanation_rule_based.png)
+
+Rule-based alert explanation provider response contract used for deterministic local explanations.
+
+### Intrusion endpoint — normal traffic
+
+![Swagger Intrusion Normal](images/swagger_intrusion_normal.png)
+
+Swagger example for normal network traffic sent to the intrusion detection endpoint.
+
+### Intrusion endpoint — attack traffic
+
+![Swagger Intrusion Attack](images/swagger_intrusion_attack.png)
+
+Swagger example for suspicious network traffic detected by the intrusion pipeline.
+
+### Autoencoder endpoint — normal traffic
+
+![Swagger Autoencoder Normal](images/swagger_autoencoder_normal.png)
+
+Swagger example for normal traffic processed by the autoencoder endpoint.
+
+### Autoencoder endpoint — attack/anomaly traffic
+
+![Swagger Autoencoder Attack](images/swagger_autoencoder_attack.png)
+
+Swagger example for abnormal traffic processed by the autoencoder endpoint.
+
+### Autoencoder alert response
+
+![Swagger Autoencoder Alert Response](images/swagger_autoencoder_alert_response.png)
+
+Autoencoder response containing anomaly score, reconstruction error, severity, risk score, event ID and alert ID.
