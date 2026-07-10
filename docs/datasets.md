@@ -1,163 +1,205 @@
 # Datasets
 
-This document describes datasets used in ThreatLens AI for:
+ThreatLens AI uses public datasets for fraud detection, intrusion detection and anomaly detection research.
 
-- Network intrusion detection
-- Fraud detection
-- Deep learning anomaly detection
-- Cybersecurity experiments
+Raw datasets are not committed to this repository because of file size and licensing constraints.
 
----
-
-# CICIDS Collection
-
-## Purpose
-
-Dataset used for:
-
-- Network intrusion detection
-- Autoencoder anomaly detection
-- Network traffic classification
-- Security event analysis
+The project can run in demo mode with prepared model artifacts. Raw datasets are needed only if you want to retrain models.
 
 ---
 
-## Source
+## Dataset 1 — Credit Card Fraud Detection
 
-https://www.kaggle.com/datasets/dhoogla/cicidscollection
+### Purpose
 
----
+Used for:
 
-## Local Path
+- fraud detection
+- transaction anomaly detection
+- financial risk scoring
+- binary classification / anomaly experiments
+
+### Source
 
 ```text
-ml/data/cicids/cic-collection.parquet
-```
-
----
-
-## Description
-
-The CICIDS dataset contains realistic network traffic data with:
-
-- Normal traffic
-- DDoS attacks
-- Port scans
-- Brute force attacks
-- Botnet activity
-- Web attacks
-- Other malicious traffic patterns
-
-The dataset is used for:
-
-- RandomForest intrusion detection
-- IsolationForest anomaly detection
-- TensorFlow/Keras Autoencoder experiments
-
----
-
-## Features
-
-Main feature categories:
-
-- Packet statistics
-- Flow duration
-- Traffic rates
-- Packet sizes
-- Timing statistics
-- Header information
-
----
-
-## Labels
-
-```text
-0 → normal traffic
-1 → malicious traffic
-```
-
----
-
-# Credit Card Fraud Dataset
-
-## Purpose
-
-Dataset used for:
-
-- Fraud detection
-- Financial anomaly detection
-- Transaction risk analysis
-- AI-based fraud classification
-
----
-
-## Source
-
 https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud
-
----
-
-## Local Path
-
-```text
-ml/data/fraud/creditcard.csv
 ```
 
----
+### Expected local path
 
-## Description
+```text
+backend/ml/data/creditcard.csv
+```
 
-The dataset contains anonymized credit card transactions.
+### Download with Kaggle CLI
 
-It includes:
+Install and configure Kaggle API first:
 
-- Normal financial transactions
-- Fraudulent transactions
+```bash
+pip install kaggle
+```
 
-The dataset is highly imbalanced and is useful for:
+Then place your Kaggle token in:
 
-- Fraud detection experiments
-- Anomaly detection research
-- Autoencoder fraud analysis
-- Binary classification tasks
+```text
+~/.kaggle/kaggle.json
+```
 
----
+Download:
 
-## Features
+```bash
+mkdir -p backend/ml/data
+kaggle datasets download -d mlg-ulb/creditcardfraud -p backend/ml/data --unzip
+```
+
+The expected file is:
+
+```text
+backend/ml/data/creditcard.csv
+```
+
+### Features
 
 The dataset contains:
 
-- PCA-transformed features (`V1–V28`)
-- Transaction amount
-- Transaction time
-- Fraud label
+- PCA-transformed features `V1` to `V28`
+- transaction amount
+- transaction time
+- fraud label
 
----
-
-## Labels
+Labels:
 
 ```text
-0 → legitimate transaction
-1 → fraudulent transaction
+0 = legitimate transaction
+1 = fraudulent transaction
+```
+
+### Training script
+
+From the backend directory:
+
+```bash
+cd backend
+python ml/training/train_fraud.py
+```
+
+Optional evaluation:
+
+```bash
+python ml/training/evaluate_fraud_model.py
+```
+
+Expected artifact:
+
+```text
+backend/ml/models/fraud_model.pkl
 ```
 
 ---
 
-# Notes
+## Dataset 2 — CICIDS Collection
 
-Datasets are NOT included in this repository because of GitHub file size limitations.
+### Purpose
 
-Download datasets manually and place them in the specified local directories.
+Used for:
+
+- network intrusion detection
+- supervised attack classification
+- autoencoder anomaly detection
+- network traffic experiments
+- security event generation
+
+### Source
+
+```text
+https://www.kaggle.com/datasets/dhoogla/cicidscollection
+```
+
+### Expected local path
+
+The current training scripts expect a prepared parquet file:
+
+```text
+backend/ml/data/cicids/cic-collection.parquet
+```
+
+### Download with Kaggle CLI
+
+```bash
+mkdir -p backend/ml/data/cicids
+kaggle datasets download -d dhoogla/cicidscollection -p backend/ml/data/cicids --unzip
+```
+
+Depending on the exact downloaded files, you may need to convert or rename the prepared dataset to:
+
+```text
+backend/ml/data/cicids/cic-collection.parquet
+```
+
+### Typical feature categories
+
+- packet statistics
+- flow duration
+- packet sizes
+- traffic rates
+- protocol information
+- timing statistics
+- benign/malicious labels
+
+### Training scripts
+
+From the backend directory:
+
+```bash
+cd backend
+```
+
+Supervised RandomForest intrusion model:
+
+```bash
+python ml/training/network/train_cicids_supervised_model.py
+```
+
+Autoencoder anomaly detection model:
+
+```bash
+python ml/training/network/train_cicids_autoencoder.py
+```
+
+Additional network model experiments:
+
+```bash
+python ml/training/network/train_cicids_model.py
+```
+
+Expected artifacts:
+
+```text
+backend/ml/models/network/cicids_random_forest_model.pkl
+backend/ml/models/network/cicids_autoencoder.keras
+backend/ml/models/network/cicids_autoencoder_scaler.pkl
+backend/ml/models/network/cicids_autoencoder_threshold.pkl
+```
 
 ---
 
-# Future Dataset Plans
+## Preparing models for Docker and CI
 
-Planned future datasets:
+The project includes a helper script used during Docker startup:
 
-- UNSW-NB15
-- NSL-KDD
-- Darknet traffic datasets
-- Malware behavior datasets
-- Threat intelligence feeds
-- SIEM / SOC log datasets
+```bash
+cd backend
+python scripts/prepare_models.py
+```
+
+The startup script prepares ML model artifacts so the application can run without downloading raw datasets every time.
+
+---
+
+## Important notes
+
+- Raw datasets are intentionally excluded from Git.
+- Model artifacts used for demo/CI are prepared separately.
+- Docker startup should not depend on Kaggle downloads.
+- Retraining is an optional developer workflow.
+- Future versions may add dataset versioning and experiment tracking.
